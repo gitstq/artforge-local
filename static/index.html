@@ -1,0 +1,778 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CreativeForge - 本地AI创意生成助手</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        
+        * {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+        }
+        
+        .gradient-bg {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        
+        .glass-effect {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        
+        .card-hover {
+            transition: all 0.3s ease;
+        }
+        
+        .card-hover:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+        }
+        
+        .loading-spinner {
+            border: 3px solid rgba(255, 255, 255, 0.3);
+            border-top: 3px solid white;
+            border-radius: 50%;
+            width: 24px;
+            height: 24px;
+            animation: spin 1s linear infinite;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .pulse-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            animation: pulse 2s infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        
+        .image-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 16px;
+        }
+        
+        .scrollbar-hide::-webkit-scrollbar {
+            display: none;
+        }
+        
+        .scrollbar-hide {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        
+        .tab-active {
+            border-bottom: 2px solid #667eea;
+            color: #667eea;
+        }
+        
+        .range-slider {
+            -webkit-appearance: none;
+            appearance: none;
+            height: 6px;
+            border-radius: 3px;
+            background: #e5e7eb;
+            outline: none;
+        }
+        
+        .range-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #667eea;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <!-- 顶部导航 -->
+    <nav class="gradient-bg text-white shadow-lg">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-16">
+                <div class="flex items-center space-x-3">
+                    <div class="w-10 h-10 bg-white/20 rounded-xl flex items-center justify-center">
+                        <i class="fas fa-magic text-xl"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-xl font-bold">CreativeForge</h1>
+                        <p class="text-xs text-white/70">本地AI创意生成助手</p>
+                    </div>
+                </div>
+                <div class="flex items-center space-x-4">
+                    <div id="status-indicator" class="flex items-center space-x-2 text-sm">
+                        <span class="pulse-dot bg-red-400"></span>
+                        <span>检查服务状态...</span>
+                    </div>
+                    <a href="https://github.com/gitstq/creativeforge" target="_blank" 
+                       class="p-2 hover:bg-white/20 rounded-lg transition">
+                        <i class="fab fa-github text-xl"></i>
+                    </a>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <!-- 状态卡片 -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+            <div class="bg-white rounded-2xl p-6 shadow-sm card-hover">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-gray-500 text-sm">Ollama 状态</p>
+                        <p id="ollama-status" class="text-lg font-semibold text-gray-800 mt-1">检查中...</p>
+                    </div>
+                    <div id="ollama-icon" class="w-12 h-12 bg-gray-100 rounded-xl flex items-center justify-center">
+                        <i class="fas fa-robot text-gray-400 text-xl"></i>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="bg-white rounded-2xl p-6 shadow-sm card-hover">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-gray-500 text-sm">ComfyUI 状态</p>
+                        <p id="comfyui-status" class="text-lg font-semibold text-gray-800 mt-1">检查中...</p>
+                    </div>
+                    <div id="comfyui-icon" class="w-12 h-12 bg-gray-100 rounded-xl flex items-center justify-center">
+                        <i class="fas fa-palette text-gray-400 text-xl"></i>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="bg-white rounded-2xl p-6 shadow-sm card-hover">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-gray-500 text-sm">可用模型</p>
+                        <p id="model-count" class="text-lg font-semibold text-gray-800 mt-1">-</p>
+                    </div>
+                    <div class="w-12 h-12 bg-blue-50 rounded-xl flex items-center justify-center">
+                        <i class="fas fa-cube text-blue-500 text-xl"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 主内容区 -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <!-- 左侧：生成面板 -->
+            <div class="lg:col-span-2 space-y-6">
+                <!-- 标签页 -->
+                <div class="bg-white rounded-2xl shadow-sm">
+                    <div class="flex border-b">
+                        <button onclick="switchTab('txt2img')" id="tab-txt2img" 
+                                class="flex-1 py-4 px-6 text-center font-medium tab-active transition">
+                            <i class="fas fa-pencil-alt mr-2"></i>文生图
+                        </button>
+                        <button onclick="switchTab('img2img')" id="tab-img2img" 
+                                class="flex-1 py-4 px-6 text-center font-medium text-gray-500 hover:text-gray-700 transition">
+                            <i class="fas fa-image mr-2"></i>图生图
+                        </button>
+                        <button onclick="switchTab('chat')" id="tab-chat" 
+                                class="flex-1 py-4 px-6 text-center font-medium text-gray-500 hover:text-gray-700 transition">
+                            <i class="fas fa-comments mr-2"></i>AI对话
+                        </button>
+                    </div>
+
+                    <div class="p-6">
+                        <!-- 文生图面板 -->
+                        <div id="panel-txt2img" class="space-y-4">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">
+                                    提示词描述
+                                </label>
+                                <textarea id="prompt-input" rows="3" 
+                                    class="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-purple-500 focus:border-transparent resize-none"
+                                    placeholder="描述你想要生成的图片，例如：一只可爱的橘猫坐在窗台上，阳光洒在身上，写实风格..."></textarea>
+                            </div>
+
+                            <div class="grid grid-cols-2 gap-4">
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-2">宽度</label>
+                                    <select id="width-select" class="w-full px-4 py-2 border border-gray-200 rounded-xl focus:ring-2 focus:ring-purple-500">
+                                        <option value="512">512px</option>
+                                        <option value="768">768px</option>
+                                        <option value="1024" selected>1024px</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-2">高度</label>
+                                    <select id="height-select" class="w-full px-4 py-2 border border-gray-200 rounded-xl focus:ring-2 focus:ring-purple-500">
+                                        <option value="512">512px</option>
+                                        <option value="768" selected>768px</option>
+                                        <option value="1024">1024px</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">
+                                    生成步数: <span id="steps-value">20</span>
+                                </label>
+                                <input type="range" id="steps-slider" min="10" max="50" value="20" 
+                                    class="range-slider w-full" oninput="updateStepsValue(this.value)">
+                            </div>
+
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">
+                                    CFG Scale: <span id="cfg-value">7.0</span>
+                                </label>
+                                <input type="range" id="cfg-slider" min="1" max="15" step="0.5" value="7" 
+                                    class="range-slider w-full" oninput="updateCfgValue(this.value)">
+                            </div>
+
+                            <button onclick="generateImage()" id="generate-btn"
+                                class="w-full gradient-bg text-white py-4 rounded-xl font-semibold hover:opacity-90 transition flex items-center justify-center space-x-2">
+                                <i class="fas fa-wand-magic-sparkles"></i>
+                                <span>开始生成</span>
+                            </button>
+                        </div>
+
+                        <!-- 图生图面板 -->
+                        <div id="panel-img2img" class="space-y-4 hidden">
+                            <div class="border-2 border-dashed border-gray-300 rounded-xl p-8 text-center hover:border-purple-500 transition cursor-pointer"
+                                 onclick="document.getElementById('image-upload').click()">
+                                <input type="file" id="image-upload" accept="image/*" class="hidden" onchange="handleImageUpload(event)">
+                                <i class="fas fa-cloud-upload-alt text-4xl text-gray-400 mb-3"></i>
+                                <p class="text-gray-600">点击上传图片或拖拽到此处</p>
+                                <p class="text-gray-400 text-sm mt-1">支持 PNG, JPG, WEBP</p>
+                            </div>
+                            
+                            <div id="upload-preview" class="hidden">
+                                <img id="preview-img" class="w-full h-48 object-cover rounded-xl">
+                                <input type="hidden" id="uploaded-image-path">
+                            </div>
+
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">
+                                    编辑描述
+                                </label>
+                                <textarea id="edit-prompt-input" rows="3" 
+                                    class="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-purple-500 focus:border-transparent resize-none"
+                                    placeholder="描述你想要如何编辑这张图片..."></textarea>
+                            </div>
+
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">
+                                    重绘强度: <span id="strength-value">0.75</span>
+                                </label>
+                                <input type="range" id="strength-slider" min="0.1" max="1" step="0.05" value="0.75" 
+                                    class="range-slider w-full" oninput="updateStrengthValue(this.value)">
+                            </div>
+
+                            <button onclick="editImage()" id="edit-btn"
+                                class="w-full gradient-bg text-white py-4 rounded-xl font-semibold hover:opacity-90 transition flex items-center justify-center space-x-2">
+                                <i class="fas fa-magic"></i>
+                                <span>编辑图片</span>
+                            </button>
+                        </div>
+
+                        <!-- AI对话面板 -->
+                        <div id="panel-chat" class="space-y-4 hidden">
+                            <div id="chat-messages" class="h-80 overflow-y-auto scrollbar-hide space-y-4 bg-gray-50 rounded-xl p-4">
+                                <div class="flex items-start space-x-3">
+                                    <div class="w-8 h-8 bg-purple-100 rounded-full flex items-center justify-center flex-shrink-0">
+                                        <i class="fas fa-robot text-purple-600 text-sm"></i>
+                                    </div>
+                                    <div class="bg-white rounded-2xl rounded-tl-none px-4 py-3 shadow-sm max-w-[80%]">
+                                        <p class="text-gray-700">你好！我是CreativeForge AI助手。我可以帮你：</p>
+                                        <ul class="text-sm text-gray-600 mt-2 space-y-1">
+                                            <li>• 优化图片生成提示词</li>
+                                            <li>• 提供创意建议</li>
+                                            <li>• 解答使用问题</li>
+                                        </ul>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="flex space-x-2">
+                                <input type="text" id="chat-input" 
+                                    class="flex-1 px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                                    placeholder="输入消息..." onkeypress="handleChatKeypress(event)">
+                                <button onclick="sendChatMessage()" 
+                                    class="px-6 py-3 gradient-bg text-white rounded-xl hover:opacity-90 transition">
+                                    <i class="fas fa-paper-plane"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 生成结果 -->
+                <div id="result-section" class="bg-white rounded-2xl shadow-sm p-6 hidden">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="text-lg font-semibold text-gray-800">生成结果</h3>
+                        <div id="result-loading" class="hidden flex items-center space-x-2 text-purple-600">
+                            <div class="loading-spinner"></div>
+                            <span class="text-sm">生成中...</span>
+                        </div>
+                    </div>
+                    <div id="result-content" class="space-y-4">
+                        <!-- 结果将在这里显示 -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- 右侧：画廊 -->
+            <div class="lg:col-span-1">
+                <div class="bg-white rounded-2xl shadow-sm p-6">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="text-lg font-semibold text-gray-800">
+                            <i class="fas fa-images text-purple-500 mr-2"></i>作品画廊
+                        </h3>
+                        <button onclick="loadGallery()" class="text-purple-600 hover:text-purple-700 text-sm">
+                            <i class="fas fa-sync-alt"></i> 刷新
+                        </button>
+                    </div>
+                    <div id="gallery-grid" class="image-grid">
+                        <!-- 画廊内容将在这里显示 -->
+                    </div>
+                    <div id="gallery-empty" class="text-center py-8 text-gray-400">
+                        <i class="fas fa-image text-4xl mb-2"></i>
+                        <p class="text-sm">暂无作品</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 图片预览模态框 -->
+    <div id="image-modal" class="fixed inset-0 bg-black/80 hidden z-50 flex items-center justify-center p-4">
+        <div class="relative max-w-4xl w-full">
+            <button onclick="closeImageModal()" class="absolute -top-10 right-0 text-white hover:text-gray-300">
+                <i class="fas fa-times text-2xl"></i>
+            </button>
+            <img id="modal-image" class="w-full rounded-xl">
+            <div class="mt-4 flex justify-center space-x-4">
+                <a id="modal-download" download class="px-6 py-2 bg-white text-gray-800 rounded-lg hover:bg-gray-100 transition">
+                    <i class="fas fa-download mr-2"></i>下载
+                </a>
+                <button onclick="closeImageModal()" class="px-6 py-2 bg-gray-600 text-white rounded-lg hover:bg-gray-700 transition">
+                    关闭
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 全局状态
+        let currentTab = 'txt2img';
+        let chatHistory = [];
+
+        // 初始化
+        document.addEventListener('DOMContentLoaded', () => {
+            checkStatus();
+            loadGallery();
+            setInterval(checkStatus, 30000); // 每30秒检查一次状态
+        });
+
+        // 检查服务状态
+        async function checkStatus() {
+            try {
+                const response = await fetch('/api/status');
+                const status = await response.json();
+                
+                // 更新Ollama状态
+                const ollamaStatus = document.getElementById('ollama-status');
+                const ollamaIcon = document.getElementById('ollama-icon');
+                if (status.ollama_connected) {
+                    ollamaStatus.textContent = '已连接';
+                    ollamaStatus.className = 'text-lg font-semibold text-green-600 mt-1';
+                    ollamaIcon.className = 'w-12 h-12 bg-green-100 rounded-xl flex items-center justify-center';
+                    ollamaIcon.innerHTML = '<i class="fas fa-robot text-green-600 text-xl"></i>';
+                } else {
+                    ollamaStatus.textContent = '未连接';
+                    ollamaStatus.className = 'text-lg font-semibold text-red-600 mt-1';
+                    ollamaIcon.className = 'w-12 h-12 bg-red-100 rounded-xl flex items-center justify-center';
+                    ollamaIcon.innerHTML = '<i class="fas fa-robot text-red-600 text-xl"></i>';
+                }
+                
+                // 更新ComfyUI状态
+                const comfyuiStatus = document.getElementById('comfyui-status');
+                const comfyuiIcon = document.getElementById('comfyui-icon');
+                if (status.comfyui_connected) {
+                    comfyuiStatus.textContent = '已连接';
+                    comfyuiStatus.className = 'text-lg font-semibold text-green-600 mt-1';
+                    comfyuiIcon.className = 'w-12 h-12 bg-green-100 rounded-xl flex items-center justify-center';
+                    comfyuiIcon.innerHTML = '<i class="fas fa-palette text-green-600 text-xl"></i>';
+                } else {
+                    comfyuiStatus.textContent = '未连接';
+                    comfyuiStatus.className = 'text-lg font-semibold text-red-600 mt-1';
+                    comfyuiIcon.className = 'w-12 h-12 bg-red-100 rounded-xl flex items-center justify-center';
+                    comfyuiIcon.innerHTML = '<i class="fas fa-palette text-red-600 text-xl"></i>';
+                }
+                
+                // 更新模型数量
+                document.getElementById('model-count').textContent = status.ollama_models.length;
+                
+                // 更新顶部状态指示器
+                const indicator = document.getElementById('status-indicator');
+                if (status.ollama_connected && status.comfyui_connected) {
+                    indicator.innerHTML = '<span class="pulse-dot bg-green-400"></span><span>服务正常</span>';
+                } else {
+                    indicator.innerHTML = '<span class="pulse-dot bg-yellow-400"></span><span>部分服务未连接</span>';
+                }
+            } catch (error) {
+                console.error('检查状态失败:', error);
+            }
+        }
+
+        // 切换标签页
+        function switchTab(tab) {
+            currentTab = tab;
+            
+            // 更新标签样式
+            ['txt2img', 'img2img', 'chat'].forEach(t => {
+                const btn = document.getElementById(`tab-${t}`);
+                const panel = document.getElementById(`panel-${t}`);
+                if (t === tab) {
+                    btn.classList.add('tab-active');
+                    btn.classList.remove('text-gray-500');
+                    panel.classList.remove('hidden');
+                } else {
+                    btn.classList.remove('tab-active');
+                    btn.classList.add('text-gray-500');
+                    panel.classList.add('hidden');
+                }
+            });
+        }
+
+        // 更新滑块值显示
+        function updateStepsValue(value) {
+            document.getElementById('steps-value').textContent = value;
+        }
+
+        function updateCfgValue(value) {
+            document.getElementById('cfg-value').textContent = value;
+        }
+
+        function updateStrengthValue(value) {
+            document.getElementById('strength-value').textContent = value;
+        }
+
+        // 生成图片
+        async function generateImage() {
+            const prompt = document.getElementById('prompt-input').value.trim();
+            if (!prompt) {
+                alert('请输入提示词描述');
+                return;
+            }
+
+            const btn = document.getElementById('generate-btn');
+            const resultSection = document.getElementById('result-section');
+            const resultLoading = document.getElementById('result-loading');
+            const resultContent = document.getElementById('result-content');
+
+            btn.disabled = true;
+            btn.innerHTML = '<div class="loading-spinner mr-2"></div><span>生成中...</span>';
+            resultSection.classList.remove('hidden');
+            resultLoading.classList.remove('hidden');
+            resultContent.innerHTML = '';
+
+            try {
+                const response = await fetch('/api/generate', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        prompt: prompt,
+                        width: parseInt(document.getElementById('width-select').value),
+                        height: parseInt(document.getElementById('height-select').value),
+                        steps: parseInt(document.getElementById('steps-slider').value),
+                        cfg_scale: parseFloat(document.getElementById('cfg-slider').value)
+                    })
+                });
+
+                const result = await response.json();
+                
+                if (result.success) {
+                    resultContent.innerHTML = `
+                        <div class="relative group">
+                            <img src="/api/image/${result.filename}" 
+                                 class="w-full rounded-xl cursor-pointer hover:opacity-95 transition"
+                                 onclick="showImageModal('/api/image/${result.filename}')">
+                            <div class="absolute bottom-4 right-4 opacity-0 group-hover:opacity-100 transition">
+                                <a href="/api/image/${result.filename}" download 
+                                   class="px-4 py-2 bg-white rounded-lg shadow-lg text-gray-800 hover:bg-gray-100">
+                                    <i class="fas fa-download"></i> 下载
+                                </a>
+                            </div>
+                        </div>
+                        <div class="bg-gray-50 rounded-xl p-4">
+                            <p class="text-sm text-gray-500 mb-1">优化后的提示词：</p>
+                            <p class="text-gray-700 text-sm">${result.prompt}</p>
+                        </div>
+                    `;
+                    loadGallery();
+                } else {
+                    resultContent.innerHTML = `<div class="text-red-500">生成失败: ${result.error}</div>`;
+                }
+            } catch (error) {
+                resultContent.innerHTML = `<div class="text-red-500">请求失败: ${error.message}</div>`;
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fas fa-wand-magic-sparkles"></i><span>开始生成</span>';
+                resultLoading.classList.add('hidden');
+            }
+        }
+
+        // 处理图片上传
+        async function handleImageUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const formData = new FormData();
+            formData.append('file', file);
+
+            try {
+                const response = await fetch('/api/upload', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const result = await response.json();
+                if (result.success) {
+                    document.getElementById('uploaded-image-path').value = result.path;
+                    document.getElementById('preview-img').src = URL.createObjectURL(file);
+                    document.getElementById('upload-preview').classList.remove('hidden');
+                }
+            } catch (error) {
+                alert('上传失败: ' + error.message);
+            }
+        }
+
+        // 编辑图片
+        async function editImage() {
+            const prompt = document.getElementById('edit-prompt-input').value.trim();
+            const imagePath = document.getElementById('uploaded-image-path').value;
+
+            if (!prompt) {
+                alert('请输入编辑描述');
+                return;
+            }
+            if (!imagePath) {
+                alert('请先上传图片');
+                return;
+            }
+
+            const btn = document.getElementById('edit-btn');
+            const resultSection = document.getElementById('result-section');
+            const resultLoading = document.getElementById('result-loading');
+            const resultContent = document.getElementById('result-content');
+
+            btn.disabled = true;
+            btn.innerHTML = '<div class="loading-spinner mr-2"></div><span>处理中...</span>';
+            resultSection.classList.remove('hidden');
+            resultLoading.classList.remove('hidden');
+            resultContent.innerHTML = '';
+
+            try {
+                const response = await fetch('/api/edit', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        prompt: prompt,
+                        image_path: imagePath,
+                        strength: parseFloat(document.getElementById('strength-slider').value)
+                    })
+                });
+
+                const result = await response.json();
+                
+                if (result.success) {
+                    resultContent.innerHTML = `
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <p class="text-sm text-gray-500 mb-2">原图</p>
+                                <img src="/api/image/${imagePath.split('/').pop()}" class="w-full rounded-xl">
+                            </div>
+                            <div>
+                                <p class="text-sm text-gray-500 mb-2">编辑后</p>
+                                <div class="relative group">
+                                    <img src="/api/image/${result.filename}" 
+                                         class="w-full rounded-xl cursor-pointer"
+                                         onclick="showImageModal('/api/image/${result.filename}')">
+                                    <div class="absolute bottom-2 right-2 opacity-0 group-hover:opacity-100 transition">
+                                        <a href="/api/image/${result.filename}" download 
+                                           class="px-3 py-1 bg-white rounded-lg shadow-lg text-sm text-gray-800 hover:bg-gray-100">
+                                            <i class="fas fa-download"></i>
+                                        </a>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                    loadGallery();
+                } else {
+                    resultContent.innerHTML = `<div class="text-red-500">编辑失败: ${result.error}</div>`;
+                }
+            } catch (error) {
+                resultContent.innerHTML = `<div class="text-red-500">请求失败: ${error.message}</div>`;
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fas fa-magic"></i><span>编辑图片</span>';
+                resultLoading.classList.add('hidden');
+            }
+        }
+
+        // 发送聊天消息
+        async function sendChatMessage() {
+            const input = document.getElementById('chat-input');
+            const message = input.value.trim();
+            if (!message) return;
+
+            // 添加用户消息
+            addChatMessage(message, 'user');
+            input.value = '';
+
+            try {
+                const response = await fetch('/api/chat', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        message: message,
+                        history: chatHistory
+                    })
+                });
+
+                const result = await response.json();
+                if (result.success) {
+                    addChatMessage(result.response, 'assistant');
+                    chatHistory.push(
+                        { role: 'user', content: message },
+                        { role: 'assistant', content: result.response }
+                    );
+                } else {
+                    addChatMessage('抱歉，处理请求时出错: ' + result.error, 'assistant');
+                }
+            } catch (error) {
+                addChatMessage('抱歉，请求失败: ' + error.message, 'assistant');
+            }
+        }
+
+        // 添加聊天消息
+        function addChatMessage(message, role) {
+            const container = document.getElementById('chat-messages');
+            const isUser = role === 'user';
+            
+            const div = document.createElement('div');
+            div.className = 'flex items-start space-x-3 ' + (isUser ? 'flex-row-reverse space-x-reverse' : '');
+            div.innerHTML = `
+                <div class="w-8 h-8 ${isUser ? 'bg-purple-500' : 'bg-purple-100'} rounded-full flex items-center justify-center flex-shrink-0">
+                    <i class="fas ${isUser ? 'fa-user text-white' : 'fa-robot text-purple-600'} text-sm"></i>
+                </div>
+                <div class="${isUser ? 'bg-purple-500 text-white' : 'bg-white'} rounded-2xl ${isUser ? 'rounded-tr-none' : 'rounded-tl-none'} px-4 py-3 shadow-sm max-w-[80%]">
+                    <p class="${isUser ? 'text-white' : 'text-gray-700'} whitespace-pre-wrap">${escapeHtml(message)}</p>
+                </div>
+            `;
+            
+            container.appendChild(div);
+            container.scrollTop = container.scrollHeight;
+        }
+
+        // 处理聊天输入回车
+        function handleChatKeypress(event) {
+            if (event.key === 'Enter' && !event.shiftKey) {
+                event.preventDefault();
+                sendChatMessage();
+            }
+        }
+
+        // 加载画廊
+        async function loadGallery() {
+            try {
+                const response = await fetch('/api/gallery?limit=20');
+                const images = await response.json();
+                
+                const grid = document.getElementById('gallery-grid');
+                const empty = document.getElementById('gallery-empty');
+                
+                if (images.length === 0) {
+                    grid.innerHTML = '';
+                    empty.classList.remove('hidden');
+                    return;
+                }
+                
+                empty.classList.add('hidden');
+                grid.innerHTML = images.map(img => `
+                    <div class="relative group aspect-square rounded-xl overflow-hidden cursor-pointer"
+                         onclick="showImageModal('/api/image/${img.filename}')">
+                        <img src="/api/image/${img.filename}" class="w-full h-full object-cover">
+                        <div class="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition flex items-center justify-center space-x-2">
+                            <a href="/api/image/${img.filename}" download 
+                               onclick="event.stopPropagation()"
+                               class="p-2 bg-white rounded-lg text-gray-800 hover:bg-gray-100">
+                                <i class="fas fa-download"></i>
+                            </a>
+                            <button onclick="event.stopPropagation(); deleteImage('${img.filename}')"
+                                    class="p-2 bg-red-500 rounded-lg text-white hover:bg-red-600">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                        </div>
+                    </div>
+                `).join('');
+            } catch (error) {
+                console.error('加载画廊失败:', error);
+            }
+        }
+
+        // 删除图片
+        async function deleteImage(filename) {
+            if (!confirm('确定要删除这张图片吗？')) return;
+            
+            try {
+                const response = await fetch(`/api/image/${filename}`, { method: 'DELETE' });
+                const result = await response.json();
+                if (result.success) {
+                    loadGallery();
+                }
+            } catch (error) {
+                alert('删除失败: ' + error.message);
+            }
+        }
+
+        // 显示图片模态框
+        function showImageModal(src) {
+            const modal = document.getElementById('image-modal');
+            const img = document.getElementById('modal-image');
+            const download = document.getElementById('modal-download');
+            
+            img.src = src;
+            download.href = src;
+            download.download = src.split('/').pop();
+            modal.classList.remove('hidden');
+        }
+
+        // 关闭图片模态框
+        function closeImageModal() {
+            document.getElementById('image-modal').classList.add('hidden');
+        }
+
+        // HTML转义
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        // 点击模态框背景关闭
+        document.getElementById('image-modal').addEventListener('click', (e) => {
+            if (e.target === e.currentTarget) {
+                closeImageModal();
+            }
+        });
+    </script>
+</body>
+</html>

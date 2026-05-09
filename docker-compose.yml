@@ -1,0 +1,26 @@
+# CreativeForge Docker Compose配置
+# 本地AI创意生成助手
+
+version: '3.8'
+
+services:
+  creativeforge:
+    build: .
+    container_name: creativeforge
+    ports:
+      - "7860:7860"
+    environment:
+      - HOST=0.0.0.0
+      - PORT=7860
+      - OLLAMA_HOST=http://host.docker.internal:11434
+      - COMFYUI_HOST=http://host.docker.internal:8188
+    volumes:
+      - ./outputs:/app/outputs
+    restart: unless-stopped
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+# 注意：
+# 1. 确保Ollama在主机上运行，并监听0.0.0.0:11434
+# 2. 确保ComfyUI在主机上运行，并监听0.0.0.0:8188
+# 3. 在Linux上可能需要额外配置才能使用host.docker.internal
